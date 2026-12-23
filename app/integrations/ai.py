@@ -62,8 +62,6 @@ def generate_reply(ctx: SupportContext | DriverContext, message: str) -> dict:
     # are dropped rather than sent as null, which also saves daily quota.
     context_json = ctx.model_dump_json(exclude={"customer_id", "driver_id", "status_code"}, exclude_none=True)
     contents = f"{role}_CONTEXT:\n{context_json}\n\n{role} MESSAGE:\n{message}"
-    # Small models drift into Arabic when this only stands in the system prompt.
-    contents += "\n\nReply in the same language as the message above."
     if settings.self_hosted_ai_url:
         provider = self_hosted
     elif settings.cloudflare_account_id and settings.cloudflare_api_token:
