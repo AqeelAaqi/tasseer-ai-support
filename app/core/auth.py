@@ -32,28 +32,29 @@ from app.core.config import settings
 
 
 class SupportIdentity:
-    def __init__(self, customer_id: int, name: str):
-        self.customer_id = customer_id
+    def __init__(self, user_id: int, name: str, token: str = ""):
+        self.user_id = user_id
         self.name = name
+        self.token = token
 
 
 # Tiny in-memory TTL cache so a back-and-forth chat doesn't re-hit the main
 # API on every single message. Not shared across processes - fine for a
 # single-instance MVP, swap for Redis if this scales out.
-_cache: dict[str, tuple[float, SupportIdentity]] = {}
+_cache: dict[tuple[str, str], tuple[float, SupportIdentity]] = {}
 _CACHE_TTL_SECONDS = 60
 
 
-async def verify_handoff_token(authorization: str = Header(default="")) -> SupportIdentity:
+async def _verify(authorization: str, profile_path: str) -> SupportIdentity:
     if not authorization.startswith("Bearer "):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
     token = authorization.removeprefix("Bearer ").strip()
 
-    cached = _cache.get(token)
+    cached = _cache.get((profile_path, token))
     if cached and cached[0] > time.time():
         return cached[1]
 
-    url = f"{settings.tasseer_api_base_url.rstrip('/')}/api/user/en"
+    url = f"{settings.tasseer_api_base_url.rstrip('/')}/{profile_path}"
     async with httpx.AsyncClient(timeout=10) as client:
         # Raw token, no "Bearer " prefix - the PHP JWT decoder reads this
         # header value directly (see module docstring). Re-adding "Bearer "
@@ -68,6 +69,16 @@ async def verify_handoff_token(authorization: str = Header(default="")) -> Suppo
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
 
     data = body["data"]
-    identity = SupportIdentity(customer_id=int(data["id"]), name=data.get("name", ""))
-    _cache[token] = (time.time() + _CACHE_TTL_SECONDS, identity)
+    identity = SupportIdentity(user_id=int(data["id"]), name=data.get("name") or "", token=token)
+    _cache[(profile_path, token)] = (time.time() + _CACHE_TTL_SECONDS, identity)
     return identity
+
+
+# The main API answers each profile endpoint only for its own user type, so a
+# customer's token can never open the driver chat or the other way round.
+async def verify_handoff_token(authorization: str = Header(default="")) -> SupportIdentity:
+    return await _verify(authorization, "api/user/en")
+
+
+async def verify_driver_token(authorization: str = Header(default="")) -> SupportIdentity:
+    return await _verify(authorization, "api/driver/profile/en")

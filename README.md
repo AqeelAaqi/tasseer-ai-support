@@ -64,6 +64,9 @@ uvicorn app.main:app --reload
 
 - `POST /api/support/chat` — `{"message": "..."}`, `Authorization: Bearer <the app's existing
   session token>` → `{"reply": "...", "escalated": false, "whatsapp_link": null}`
+- `POST /api/support/driver/chat` and `/driver/escalate` — same shapes, for the driver app: jobs,
+  earnings, wallet, commission due and withdrawals. Only a driver's token works here, and only a
+  customer's token works on the two customer endpoints.
 - `POST /api/support/escalate` — force a human handoff regardless of what the AI decided,
   returns a WhatsApp deep link prefilled with the order context.
 

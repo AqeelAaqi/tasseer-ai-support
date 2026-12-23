@@ -16,10 +16,10 @@ from urllib.parse import quote
 import httpx
 
 from app.core.config import settings
-from app.skills.context import SupportContext
+from app.skills.context import DriverContext, SupportContext
 
 
-def build_customer_deeplink(ctx: SupportContext, reason: str) -> str:
+def build_customer_deeplink(ctx: SupportContext | DriverContext, reason: str) -> str:
     order_ref = ctx.order_id or "no active order"
     message = (
         f"Hello, I need assistance with {order_ref}. "
@@ -29,19 +29,29 @@ def build_customer_deeplink(ctx: SupportContext, reason: str) -> str:
     return f"https://wa.me/{phone}?text={quote(message)}"
 
 
-async def notify_support_team(ctx: SupportContext, reason: str, ai_explanation: str) -> None:
+async def notify_support_team(ctx: SupportContext | DriverContext, reason: str, ai_explanation: str) -> None:
     if not (settings.whatsapp_phone_number_id and settings.whatsapp_access_token
             and settings.whatsapp_support_phone_e164):
         return  # not configured yet - deeplink handoff still works without this
 
+    if isinstance(ctx, DriverContext):
+        details = (
+            f"Driver: {ctx.driver_name} ({ctx.driver_id})\n"
+            f"Current job: {ctx.order_id or 'none'}\n"
+            f"Commission due: {ctx.commission_due_sar} SAR\n"
+        )
+    else:
+        details = (
+            f"Customer: {ctx.customer_name} ({ctx.customer_id})\n"
+            f"Order: {ctx.order_id or 'none'}\n"
+            f"Service: {ctx.service_type or 'n/a'}\n"
+            f"Status: {ctx.status_label or 'unknown'}\n"
+            f"Driver assigned: {ctx.driver_assigned}\n"
+            f"Driver accepted: {ctx.driver_accepted}\n"
+        )
     summary = (
         f"*Support escalation*\n"
-        f"Customer: {ctx.customer_name} ({ctx.customer_id})\n"
-        f"Order: {ctx.order_id or 'none'}\n"
-        f"Service: {ctx.service_type or 'n/a'}\n"
-        f"Status: {ctx.status_label or 'unknown'}\n"
-        f"Driver assigned: {ctx.driver_assigned}\n"
-        f"Driver accepted: {ctx.driver_accepted}\n"
+        f"{details}"
         f"Reason for escalation: {reason}\n"
         f"AI explanation given: {ai_explanation}"
     )

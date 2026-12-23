@@ -35,10 +35,8 @@ ManyChat concept note, which described a cleaner status workflow than the real s
 
 ## Still open / needs a decision or DB check before production
 
-1. **`request_ID` vs `request_Id`** — the PHP code references what may be one column aliased two
-   ways, or two distinct columns; couldn't disambiguate from application code alone. Run
-   `DESCRIBE request_of_horses;` against the real DB and fix `app/skills/queries.py` if the
-   column name assumed there (`request_ID`) is wrong.
+1. ~~`request_ID` vs `request_Id`~~ — resolved: MySQL column names are case-insensitive, so both
+   spellings in the PHP code are the same column.
 2. **Read-only DB user**: create a dedicated MySQL account with `SELECT`-only grants on
    `ksatntau_api` for `TASSEER_DB_USER`/`PASSWORD` in `.env` — do not reuse the main app's
    read/write credentials, even though this codebase only ever issues `SELECT`s. The guarantee
