@@ -10,7 +10,7 @@ import logging
 import re
 
 from app.core.config import settings
-from app.integrations import cloudflare, gemini
+from app.integrations import cloudflare, gemini, self_hosted
 from app.integrations.prompt import CUSTOMER_PROMPT, DRIVER_PROMPT
 from app.skills.context import DriverContext, SupportContext
 
@@ -62,7 +62,14 @@ def generate_reply(ctx: SupportContext | DriverContext, message: str) -> dict:
     # are dropped rather than sent as null, which also saves daily quota.
     context_json = ctx.model_dump_json(exclude={"customer_id", "driver_id", "status_code"}, exclude_none=True)
     contents = f"{role}_CONTEXT:\n{context_json}\n\n{role} MESSAGE:\n{message}"
-    provider = cloudflare if settings.cloudflare_account_id and settings.cloudflare_api_token else gemini
+    # Small models drift into Arabic when this only stands in the system prompt.
+    contents += "\n\nReply in the same language as the message above."
+    if settings.self_hosted_ai_url:
+        provider = self_hosted
+    elif settings.cloudflare_account_id and settings.cloudflare_api_token:
+        provider = cloudflare
+    else:
+        provider = gemini
 
     try:
         result = provider.generate(DRIVER_PROMPT if is_driver else CUSTOMER_PROMPT, contents)

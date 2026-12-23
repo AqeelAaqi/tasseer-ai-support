@@ -13,7 +13,7 @@ TASSEER Support API (this repo, FastAPI)
         │
         ├── reads ──► Tasseer MySQL DB (read-only)   ← Source of Truth
         │
-        └── calls ──► Cloudflare Workers AI, or Gemini (language understanding + reply generation)
+        └── calls ──► our own model, Cloudflare Workers AI, or Gemini (language understanding + reply generation)
         │
         ▼
    reply to customer            (or, on escalation)
@@ -42,7 +42,7 @@ before this touches production traffic.
 ```
 app/
   core/           config, DB connection (read-only), auth, conversation logging
-  integrations/   Cloudflare/Gemini (LLM), WhatsApp Cloud API (human handoff)
+  integrations/   own model/Cloudflare/Gemini (LLM), WhatsApp Cloud API (human handoff)
   skills/         controlled read functions over the Tasseer DB (support_get_*)
   api/            FastAPI routes (/api/support/chat, /api/support/escalate)
 ```
@@ -56,7 +56,7 @@ the original concept note.
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # fill in DB (read-only user!), Cloudflare or Gemini key, WhatsApp config
+cp .env.example .env   # fill in DB (read-only user!), own model, Cloudflare or Gemini key, WhatsApp config
 uvicorn app.main:app --reload
 ```
 
@@ -79,3 +79,17 @@ the main API, via `passenger_wsgi.py`) or Render.com's free tier (via `render.ya
 
 1. Horse Transport support (this repo's initial focus)
 2. Extend the same `skills` pattern to Boarding, Training, Horse Services, Experiences
+
+## Running our own model
+
+Set `SELF_HOSTED_AI_URL` (ending in `/v1`) and `SELF_HOSTED_AI_KEY` and the chat uses our own
+open-weight model instead of Cloudflare or Gemini; clear the URL to go back. On the model server:
+
+```bash
+llama-server -m model.gguf --alias tasseer -c 4096 -np 1 --host 127.0.0.1 --port 8080 --api-key "$KEY"
+```
+
+Put an HTTPS reverse proxy in front (the requests carry customer data) and never open port 8080
+itself. Build llama.cpp for that machine (`-DGGML_NATIVE=ON`): a generic build without AVX
+answered about five times slower in our tests. If the server is down or takes over 60 s, the user still gets their
+real figures plus the WhatsApp link.
