@@ -4,11 +4,11 @@ from pydantic import BaseModel
 
 from app.core.auth import SupportIdentity, verify_handoff_token
 from app.core.logging_store import log_message
-from app.integrations.gemini import generate_reply
+from app.integrations.ai import generate_reply
 from app.integrations.whatsapp import build_customer_deeplink, notify_support_team
 from app.skills.queries import resolve_support_context
 
-# resolve_support_context (sync MySQL query) and generate_reply (sync Gemini
+# resolve_support_context (sync MySQL query) and generate_reply (sync AI
 # call) both do blocking I/O - run them off the event loop so one slow chat
 # doesn't stall every other request this instance is handling.
 
@@ -45,7 +45,9 @@ async def chat(body: ChatRequest, identity: SupportIdentity = Depends(verify_han
     whatsapp_link = None
     if escalated:
         whatsapp_link = build_customer_deeplink(ctx, reason="AI could not fully resolve the question")
-        await notify_support_team(ctx, reason="AI-detected escalation", ai_explanation=result["reply"])
+        # An AI outage hits every message, so it must not page the team each time.
+        if not result["fallback"]:
+            await notify_support_team(ctx, reason="AI-detected escalation", ai_explanation=result["reply"])
 
     log_message(identity.customer_id, ctx.order_id, "assistant", result["reply"], ctx.model_dump(), escalated)
 

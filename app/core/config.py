@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     ssh_tunnel_private_key: str = ""  # PEM content, not a file path
     ssh_tunnel_private_key_passphrase: str = ""
 
+    # Cloudflare Workers AI is used whenever both are set, otherwise Gemini.
+    cloudflare_account_id: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_model: str = "@cf/google/gemma-4-26b-a4b-it"
+
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.6-flash"
 
